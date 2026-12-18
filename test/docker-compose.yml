@@ -1,0 +1,28 @@
+# Live test: a real OpenLDAP and ldap-sync, without Zitadel. The test script
+# (live_test.py) plays Zitadel by sending signed requests. Run it with run-live.sh.
+services:
+  openldap:
+    build: ./openldap
+    ports:
+      - "127.0.0.1:1389:389"
+    volumes:
+      - ./secrets:/run/secrets:ro
+
+  ldap-sync:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      - openldap
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      SYNC_LDAP_URL: ldap://openldap:389
+      SYNC_BIND_DN: cn=admin,dc=example,dc=org
+      SYNC_BIND_PASSWORD_FILE: /run/secrets/ldap_password
+      SYNC_BASE: ou=people,dc=example,dc=org
+      SYNC_EXEMPT: admin
+      SYNC_SIGNING_KEY_FILE: /run/secrets/signing_key
+      SYNC_EVENTS_SIGNING_KEY_FILE: /run/secrets/events_signing_key
+    volumes:
+      - ./secrets:/run/secrets:ro

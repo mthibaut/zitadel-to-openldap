@@ -138,8 +138,10 @@ def ldif_value(attr, value):
 
 
 def ldap(tool, *args, ldif=None):
+    # The password is read here, without its trailing newline: ldapsearch's -y
+    # would keep the newline and the bind would fail.
     return subprocess.run(
-        [tool, "-x", "-H", LDAP_URL, "-D", BIND_DN, "-y", BIND_PASSWORD_FILE, *args],
+        [tool, "-x", "-H", LDAP_URL, "-D", BIND_DN, "-w", read(BIND_PASSWORD_FILE), *args],
         input=ldif, capture_output=True, text=True, timeout=10,
     )
 

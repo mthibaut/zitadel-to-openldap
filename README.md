@@ -74,7 +74,7 @@ tokens can be rotated without a restart.
 |---|---|---|
 | `SYNC_LDAP_URL` | yes | LDAP server, e.g. `ldap://openldap:389` |
 | `SYNC_BIND_DN` | yes | DN used to write entries |
-| `SYNC_BIND_PASSWORD_FILE` | yes | file holding that DN's password |
+| `SYNC_BIND_PASSWORD_FILE` | yes | file holding that DN's password (a trailing newline is ignored) |
 | `SYNC_BASE` | yes | DN under which users are written, e.g. `ou=people,dc=example,dc=org` |
 | `SYNC_SIGNING_KEY_FILE` | yes | key of the login target |
 | `SYNC_EVENTS_SIGNING_KEY_FILE` | for events | key of the events target; without it `/events` is refused |
@@ -117,6 +117,13 @@ docker run -d --name ldap-sync -p 8080:8080 \
 
 Mount the secrets read-only, and keep them out of the image. The image needs
 `ldap-utils`, which the Dockerfile installs.
+
+## Live test
+
+`test/run-live.sh` starts a test OpenLDAP and this service in Docker, sends them
+signed login and event requests the way Zitadel does, checks the directory, and
+tears everything down. It needs Docker with Compose, `openssl`, `python3` and
+`ldapsearch` on the host. It uses host ports 1389 and 18080.
 
 ## Tests
 
