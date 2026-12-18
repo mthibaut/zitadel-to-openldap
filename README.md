@@ -125,6 +125,22 @@ signed login and event requests the way Zitadel does, checks the directory, and
 tears everything down. It needs Docker with Compose, `openssl`, `python3` and
 `ldapsearch` on the host. It uses host ports 1389 and 18080.
 
+### Live test against Zitadel
+
+`test/run-live-zitadel.sh` runs real Zitadel v4.20.0 (the version the Ansible role
+pins), Postgres and OpenLDAP in Docker, starts this service, configures Zitadel
+through its API the way the role does, and then drives users through the
+lifecycle (`test/live_zitadel_test.py`): a role grant, a name change, deactivation
+and reactivation. Zitadel sends its own signed events, and each step is checked
+in OpenLDAP. It needs Docker with Compose, `openssl`, `python3` and `ldapsearch`.
+It uses host ports 1389, 18080 and 18090.
+
+Not covered: an interactive login, which would drive the `preuserinfo` hook.
+
+Compatibility: this code calls Zitadel's v2 Actions API and its event payloads.
+Those can change between minor releases, so the tested version is major.minor
+(4.20 today). Run the live test before moving the pinned version.
+
 ## Tests
 
 ```bash

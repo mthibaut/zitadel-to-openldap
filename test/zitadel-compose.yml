@@ -1,0 +1,100 @@
+# Live test with real Zitadel (v4.20.0, as the Ansible role pins it), Postgres,
+# OpenLDAP and this service. Driven by live_zitadel_test.py via run-live-zitadel.sh.
+# Everything generated lives in secrets/, which is git-ignored.
+name: zitadel-live
+services:
+  db:
+    image: postgres:17.11
+    environment:
+      POSTGRES_DB: zitadel
+      POSTGRES_USER: zitadel
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zitadel -d zitadel"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:v4.20.0
+    command: start-from-init --masterkeyFile /run/secrets/masterkey
+    env_file:
+      - ./secrets/zitadel.env
+    environment:
+      ZITADEL_PORT: 8080
+      ZITADEL_EXTERNALDOMAIN: localhost
+      ZITADEL_EXTERNALPORT: 18090
+      ZITADEL_EXTERNALSECURE: "false"
+      ZITADEL_TLS_ENABLED: "false"
+      # As the Ansible role: Zitadel refuses private addresses, except the actions
+      # subnet where ldap-sync lives (10.250.0.0/24 is left out of this list).
+      ZITADEL_HTTPCLIENT_DENYLIST: "localhost,0.0.0.0/8,10.0.0.0/9,10.128.0.0/10,10.192.0.0/11,10.224.0.0/12,10.240.0.0/13,10.248.0.0/15,10.250.1.0/24,10.250.2.0/23,10.250.4.0/22,10.250.8.0/21,10.250.16.0/20,10.250.32.0/19,10.250.64.0/18,10.250.128.0/17,10.251.0.0/16,10.252.0.0/14,100.64.0.0/10,127.0.0.0/8,169.254.0.0/16,172.16.0.0/12,192.168.0.0/16,198.18.0.0/15,::/128,::1/128,fc00::/7,fe80::/10"
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: example
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/bootstrap/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: ansible
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Ansible
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+    ports:
+      - "127.0.0.1:18090:8080"
+    volumes:
+      - ./secrets/bootstrap:/zitadel/bootstrap
+    secrets:
+      - masterkey
+    networks:
+      - default
+      - actions
+    depends_on:
+      db:
+        condition: service_healthy
+
+  openldap:
+    build: ./openldap
+    ports:
+      - "127.0.0.1:1389:389"
+    volumes:
+      - ./secrets:/run/secrets:ro
+
+  # Started by live_zitadel_test.py once Zitadel's keys and token exist.
+  ldap-sync:
+    profiles: ["sync"]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      - openldap
+    networks:
+      - default
+      - actions
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      SYNC_LDAP_URL: ldap://openldap:389
+      SYNC_BIND_DN: cn=admin,dc=example,dc=org
+      SYNC_BIND_PASSWORD_FILE: /run/secrets/ldap_password
+      SYNC_BASE: ou=people,dc=example,dc=org
+      SYNC_EXEMPT: admin
+      SYNC_SIGNING_KEY_FILE: /run/ldap-sync-key/signing_key
+      SYNC_EVENTS_SIGNING_KEY_FILE: /run/ldap-sync-key/events_signing_key
+      ZITADEL_URL: http://zitadel:8080
+      ZITADEL_HOST: localhost
+      ZITADEL_TOKEN_FILE: /run/ldap-sync-key/zitadel_token
+      ZITADEL_PROJECT_ID_FILE: /run/ldap-sync-key/project_id
+    volumes:
+      - ./secrets:/run/secrets:ro
+      - ./secrets/ldap-sync-key:/run/ldap-sync-key:ro
+
+networks:
+  actions:
+    ipam:
+      config:
+        - subnet: 10.250.0.0/24
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  masterkey:
+    file: ./secrets/masterkey
