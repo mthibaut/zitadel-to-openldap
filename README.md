@@ -160,4 +160,4 @@ LDAP, Zitadel and OpenProject, so they do not check a real directory.
 
 ## Licence
 
-Not yet chosen. Do not publish or reuse until a licence file is added.
+MIT. See [LICENSE](LICENSE).
